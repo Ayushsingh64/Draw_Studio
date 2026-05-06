@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DrawStudio — Professional Drawing App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════════════ */
+:root {
+  --bg:        #0d0d0f;
+  --surface:   #16161a;
+  --surface2:  #1e1e24;
+  --surface3:  #26262e;
+  --border:    #2e2e38;
+  --accent:    #7c6af7;
+  --accent2:   #f7706a;
+  --accent3:   #4ecdc4;
+  --text:      #e8e8f0;
+  --muted:     #6e6e82;
+  --toolbar-w: 68px;
+  --panel-w:   236px;
+  --header-h:  52px;
+  --status-h:  26px;
+  --r:         8px;
+  --trans:     0.16s cubic-bezier(.4,0,.2,1);
+  --shadow:    0 8px 32px rgba(0,0,0,.55);
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════════════ */
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:100%; height:100%; overflow:hidden; }
+body {
+  font-family:'Syne',sans-serif;
+  background:var(--bg); color:var(--text);
+  display:flex; flex-direction:column;
+  user-select:none; -webkit-user-select:none;
+}
+button { font-family:inherit; cursor:pointer; }
+
+/* ═══════════════════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════════════════ */
+#header {
+  display:flex; align-items:center;
+  height:var(--header-h); padding:0 12px;
+  background:var(--surface); border-bottom:1px solid var(--border);
+  flex-shrink:0; z-index:300; gap:8px;
+}
+#logo {
+  font-size:17px; font-weight:800; letter-spacing:-.5px;
+  background:linear-gradient(135deg,var(--accent),var(--accent3));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  white-space:nowrap; flex-shrink:0;
+}
+.hdr-center {
+  flex:1; display:flex; align-items:center; gap:6px;
+  overflow:hidden; min-width:0; justify-content:center;
+}
+#layer-tabs {
+  display:flex; gap:4px; align-items:center;
+  overflow-x:auto; scrollbar-width:none; max-width:100%;
+}
+#layer-tabs::-webkit-scrollbar { display:none; }
+.layer-tab {
+  padding:4px 12px; border-radius:20px;
+  font-size:12px; font-weight:600; font-family:'DM Mono',monospace;
+  border:1px solid var(--border); background:transparent; color:var(--muted);
+  transition:var(--trans); white-space:nowrap; flex-shrink:0;
+}
+.layer-tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.layer-tab:hover:not(.active) { background:var(--surface2); color:var(--text); }
+#hdr-add-layer {
+  width:28px; height:28px; border-radius:50%;
+  background:var(--surface2); border:1px solid var(--border);
+  color:var(--muted); font-size:18px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  transition:var(--trans); flex-shrink:0;
+}
+#hdr-add-layer:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+.hdr-right { display:flex; align-items:center; gap:5px; flex-shrink:0; }
+.icon-btn {
+  width:34px; height:34px; border-radius:var(--r);
+  background:var(--surface2); border:1px solid var(--border);
+  color:var(--muted); font-size:15px;
+  display:flex; align-items:center; justify-content:center;
+  transition:var(--trans);
+}
+.icon-btn:hover { background:var(--surface3); color:var(--text); border-color:var(--accent); }
+.icon-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+#sidebar-toggle {
+  display:none;
+  width:40px; height:40px; border-radius:var(--r);
+  background:var(--surface2); border:1px solid var(--border);
+  color:var(--text); font-size:20px;
+  align-items:center; justify-content:center;
+  transition:var(--trans); flex-shrink:0;
+}
+#sidebar-toggle:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+#zoom-label { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); min-width:36px; text-align:center; }
+
+/* ═══════════════════════════════════════════════════════
+   WORKSPACE
+═══════════════════════════════════════════════════════ */
+#workspace { display:flex; flex:1; overflow:hidden; position:relative; }
+
+/* ═══════════════════════════════════════════════════════
+   LEFT TOOLBAR
+═══════════════════════════════════════════════════════ */
+#toolbar {
+  width:var(--toolbar-w); flex-shrink:0;
+  background:var(--surface); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; align-items:center;
+  padding:10px 0; gap:3px; overflow-y:auto; z-index:50; scrollbar-width:none;
+}
+#toolbar::-webkit-scrollbar { display:none; }
+.t-group { display:flex; flex-direction:column; align-items:center; gap:2px; width:100%; padding:0 9px; }
+.t-div { width:36px; height:1px; background:var(--border); margin:5px 0; }
+.t-btn {
+  width:48px; height:48px; border-radius:var(--r);
+  background:transparent; border:1px solid transparent;
+  color:var(--muted); font-size:20px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; transition:var(--trans); position:relative;
+  /* Ensure touch hits register cleanly */
+  touch-action:manipulation;
+}
+.t-btn .lbl { font-size:8px; font-family:'DM Mono',monospace; letter-spacing:.5px; text-transform:uppercase; }
+.t-btn:hover { background:var(--surface2); color:var(--text); border-color:var(--border); }
+.t-btn.active { background:rgba(124,106,247,.15); color:var(--accent); border-color:rgba(124,106,247,.4); }
+
+/* color swatches */
+#color-duo { position:relative; width:44px; height:44px; margin:4px 0; }
+#swatch-bg {
+  position:absolute; bottom:0; right:0; width:26px; height:26px;
+  border-radius:6px; border:2px solid var(--surface); background:#fff; cursor:pointer;
+}
+#swatch-fg {
+  position:absolute; top:0; left:0; width:30px; height:30px;
+  border-radius:8px; border:2px solid var(--border); background:#000; cursor:pointer; z-index:1;
+}
+#inp-fg,#inp-bg { position:absolute; opacity:0; width:0; height:0; pointer-events:none; }
+
+/* ═══════════════════════════════════════════════════════
+   CANVAS AREA
+   touch-action:none here is critical — prevents the browser
+   from intercepting pointer events for scrolling/pinch.
+═══════════════════════════════════════════════════════ */
+#canvas-area {
+  flex:1; position:relative; overflow:hidden;
+  background:#1a1a20;
+  background-image:
+    radial-gradient(circle at 20% 50%,rgba(124,106,247,.04) 0%,transparent 50%),
+    radial-gradient(circle at 80% 20%,rgba(78,205,196,.04)  0%,transparent 50%);
+  /* CRITICAL: disable browser touch handling so pointer events fire cleanly */
+  touch-action:none;
+}
+#grid-overlay {
+  position:absolute; inset:0; pointer-events:none;
+  opacity:0; transition:opacity .3s;
+  background-image:
+    linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);
+  background-size:32px 32px;
+}
+#grid-overlay.on { opacity:1; }
+
+/* canvas-box: centred, receives CSS scale zoom */
+#canvas-box {
+  position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  box-shadow:0 0 0 1px var(--border),var(--shadow),0 0 80px rgba(0,0,0,.6);
+  background:#fff;
+  touch-action:none; /* belt-and-braces for the box too */
+  /* will-change gives the compositor a layer — reduces paint cost */
+  will-change:transform;
+}
+/* all layer canvases + preview stacked absolutely */
+#canvas-box canvas { position:absolute; top:0; left:0; display:block; }
+/* last canvas (or textarea) stays relative to size the box */
+#canvas-box > *:last-child { position:relative; }
+
+/* ── Cursors ── */
+#canvas-box.cur-cross   { cursor:crosshair; }
+#canvas-box.cur-cell    { cursor:cell; }
+#canvas-box.cur-text    { cursor:text; }
+#canvas-box.cur-eyedrop { cursor:crosshair; }
+#canvas-box.cur-move    { cursor:grab; }
+
+/* ═══════════════════════════════════════════════════════
+   TEXT OVERLAY TEXTAREA
+   Lives inside #canvas-box so top/left are canvas-space pixels.
+   The CSS scale on canvas-box takes care of visual sizing.
+═══════════════════════════════════════════════════════ */
+#text-overlay {
+  position:absolute;
+  background:transparent;
+  border:1.5px dashed var(--accent);
+  outline:none;
+  padding:3px 6px;
+  min-width:80px; min-height:32px;
+  resize:none; overflow:hidden;
+  z-index:500; display:none;
+  border-radius:2px; line-height:1.45;
+  font-family:'Syne',sans-serif;
+  /* allow horizontal growth */
+  white-space:pre;
+  /* must capture pointer events for typing */
+  pointer-events:auto;
+  /* don't inherit user-select:none from body */
+  user-select:text; -webkit-user-select:text;
+}
+
+/* ── Custom cursor ring (shows brush size visually) ── */
+#cursor-ring {
+  position:fixed;
+  border:1.5px solid rgba(124,106,247,.85);
+  border-radius:50%;
+  pointer-events:none;
+  z-index:9000;
+  transform:translate(-50%,-50%);
+  display:none;
+  transition:width .06s,height .06s;
+  /* small inner dot */
+}
+#cursor-ring::after {
+  content:'';
+  position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  width:3px; height:3px;
+  border-radius:50%; background:var(--accent);
+}
+
+/* ═══════════════════════════════════════════════════════
+   RIGHT PANEL / SIDEBAR
+═══════════════════════════════════════════════════════ */
+#right-panel {
+  width:var(--panel-w); flex-shrink:0;
+  background:var(--surface); border-left:1px solid var(--border);
+  display:flex; flex-direction:column; z-index:150;
+  overflow-y:auto; scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;
+  transition:transform .3s cubic-bezier(.4,0,.2,1),box-shadow .3s;
+}
+#panel-close-row { display:none; }
+
+.p-section { padding:13px 13px 11px; border-bottom:1px solid var(--border); }
+.p-label {
+  font-size:10px; font-family:'DM Mono',monospace;
+  text-transform:uppercase; letter-spacing:1px;
+  color:var(--muted); margin-bottom:9px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.slider-wrap { display:flex; align-items:center; gap:8px; margin-top:5px; }
+.slider-lbl  { font-size:10px; font-family:'DM Mono',monospace; color:var(--muted); width:50px; flex-shrink:0; }
+.slider-val  { font-size:11px; font-family:'DM Mono',monospace; color:var(--accent3); width:34px; text-align:right; }
+input[type=range] {
+  -webkit-appearance:none; flex:1; height:4px;
+  border-radius:4px; background:var(--surface3); outline:none; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:18px; height:18px;
+  border-radius:50%; background:var(--accent); border:2px solid var(--surface); cursor:pointer;
+}
+#opacity-slider::-webkit-slider-thumb { background:var(--accent3); }
+#font-sz-slider::-webkit-slider-thumb { background:var(--accent2); }
+
+#pal-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; }
+.pal-sw {
+  aspect-ratio:1; border-radius:6px; border:2px solid transparent;
+  cursor:pointer; transition:var(--trans);
+}
+.pal-sw:hover { transform:scale(1.18); border-color:var(--text); }
+.pal-sw.sel   { border-color:#fff; transform:scale(1.1); }
+
+.style-row { display:flex; gap:6px; flex-wrap:wrap; }
+.s-btn {
+  flex:1; min-width:44px; padding:7px 0; border-radius:var(--r);
+  background:var(--surface2); border:1px solid var(--border);
+  color:var(--muted); font-size:11px; font-family:'DM Mono',monospace;
+  text-align:center; transition:var(--trans);
+}
+.s-btn:hover { background:var(--surface3); color:var(--text); }
+.s-btn.active { background:rgba(124,106,247,.15); color:var(--accent); border-color:rgba(124,106,247,.4); }
+
+#layers-list { display:flex; flex-direction:column; gap:4px; }
+.layer-row {
+  display:flex; align-items:center; gap:7px;
+  padding:8px 9px; border-radius:var(--r);
+  border:1px solid transparent; background:var(--surface2);
+  cursor:pointer; transition:var(--trans);
+}
+.layer-row:hover { border-color:var(--border); background:var(--surface3); }
+.layer-row.active { border-color:rgba(124,106,247,.4); background:rgba(124,106,247,.1); }
+.layer-thumb { width:32px; height:24px; border-radius:4px; border:1px solid var(--border); background:#fff; overflow:hidden; flex-shrink:0; }
+.layer-thumb canvas { width:100%; height:100%; display:block; }
+.layer-name { flex:1; font-size:12px; font-family:'DM Mono',monospace; }
+.lyr-btn {
+  background:none; border:none; color:var(--muted); font-size:14px;
+  padding:4px; border-radius:4px;
+  min-width:28px; min-height:28px;
+  display:flex; align-items:center; justify-content:center; transition:var(--trans);
+}
+.lyr-btn:hover { color:var(--text); }
+.lyr-btn.del:hover { color:var(--accent2); }
+.lyr-btn.hidden-eye { opacity:.35; }
+
+.row-btns { display:flex; gap:5px; flex-wrap:wrap; }
+.row-btn {
+  flex:1; min-width:46px; padding:8px 4px;
+  border-radius:var(--r); background:var(--surface2);
+  border:1px solid var(--border); color:var(--muted);
+  font-size:10px; font-family:'DM Mono',monospace;
+  text-align:center; transition:var(--trans);
+}
+.row-btn:hover      { background:var(--accent3); color:#000; border-color:var(--accent3); }
+.row-btn.bg:hover   { background:var(--surface3); color:var(--text); border-color:var(--accent); }
+.row-btn.bg.active  { background:var(--surface3); color:var(--text); border-color:var(--accent); }
+#btn-clear {
+  width:100%; padding:9px; margin-top:6px; border-radius:var(--r);
+  background:rgba(247,112,106,.1); border:1px solid rgba(247,112,106,.3);
+  color:var(--accent2); font-size:12px; font-family:'DM Mono',monospace; transition:var(--trans);
+}
+#btn-clear:hover { background:var(--accent2); color:#fff; }
+#inp-bgpick { width:36px; height:36px; border-radius:var(--r); background:var(--surface2); border:1px solid var(--border); cursor:pointer; padding:3px; }
+
+select {
+  background:var(--surface2); border:1px solid var(--border); color:var(--text);
+  border-radius:var(--r); padding:7px 8px; width:100%;
+  font-family:'DM Mono',monospace; font-size:12px; outline:none; cursor:pointer;
+}
+select option { background:var(--surface2); }
+
+/* ═══════════════════════════════════════════════════════
+   MOBILE OVERLAY + RESPONSIVE
+═══════════════════════════════════════════════════════ */
+#overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.6);
+  z-index:140; backdrop-filter:blur(2px);
+  opacity:0; pointer-events:none; transition:opacity .3s;
+}
+#overlay.on { opacity:1; pointer-events:auto; }
+
+@media(max-width:960px) {
+  #zoom-label { display:none; }
+  .icon-btn { width:32px; height:32px; font-size:13px; }
+}
+@media(max-width:768px) {
+  .hdr-center { display:none; }
+  #sidebar-toggle { display:flex; }
+  #right-panel {
+    position:fixed; top:0; right:0; height:100%;
+    width:min(var(--panel-w),88vw);
+    transform:translateX(100%); box-shadow:none; z-index:150;
+  }
+  #right-panel.open { transform:translateX(0); box-shadow:-12px 0 40px rgba(0,0,0,.7); }
+  #panel-close-row {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:13px 13px 10px; border-bottom:1px solid var(--border);
+    background:var(--surface); position:sticky; top:0; z-index:10;
+  }
+  #panel-close-row span { font-size:13px; font-weight:700; }
+  #btn-close-panel {
+    width:34px; height:34px; border-radius:50%;
+    background:var(--surface2); border:1px solid var(--border);
+    color:var(--muted); font-size:18px;
+    display:flex; align-items:center; justify-content:center; transition:var(--trans);
+  }
+  #btn-close-panel:hover { background:var(--accent2); color:#fff; border-color:var(--accent2); }
+  #toolbar { width:52px; }
+  .t-btn { width:40px; height:40px; font-size:17px; }
+  .t-btn .lbl { display:none; }
+  #color-duo { width:36px; height:36px; }
+  #swatch-fg { width:24px; height:24px; }
+  #swatch-bg { width:20px; height:20px; }
+  .status-hint { display:none; }
+  #status-bar { gap:10px; }
+  /* hide cursor ring on touch */
+  #cursor-ring { display:none !important; }
+}
+@media(max-width:420px) {
+  #toolbar { width:46px; }
+  .t-btn { width:36px; height:36px; font-size:15px; }
+  #grid-btn,#zoom-out-btn,#zoom-in-btn,#zoom-reset-btn { display:none; }
+}
+
+/* ═══════════════════════════════════════════════════════
+   STATUS BAR
+═══════════════════════════════════════════════════════ */
+#status-bar {
+  height:var(--status-h); background:var(--surface);
+  border-top:1px solid var(--border);
+  display:flex; align-items:center;
+  padding:0 14px; gap:16px;
+  font-family:'DM Mono',monospace; font-size:10px; color:var(--muted);
+  flex-shrink:0; overflow:hidden;
+}
+#status-bar span.hi { color:var(--accent); }
+.status-hint { margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* ═══════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════ */
+#toast {
+  position:fixed; bottom:38px; left:50%;
+  transform:translateX(-50%) translateY(16px);
+  background:var(--surface3); border:1px solid var(--border);
+  color:var(--text); padding:7px 18px; border-radius:20px;
+  font-size:12px; font-family:'DM Mono',monospace;
+  opacity:0; transition:opacity .25s,transform .25s;
+  pointer-events:none; z-index:9999; white-space:nowrap;
+}
+#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header id="header">
+  <div id="logo">✦ DrawStudio</div>
+  <div class="hdr-center">
+    <div id="layer-tabs"></div>
+    <button id="hdr-add-layer" title="Add Layer">+</button>
+  </div>
+  <div class="hdr-right">
+    <button class="icon-btn" id="btn-undo"       title="Undo (Ctrl+Z)">↩</button>
+    <button class="icon-btn" id="btn-redo"       title="Redo (Ctrl+Y)">↪</button>
+    <button class="icon-btn" id="grid-btn"       title="Grid (G)">⊞</button>
+    <button class="icon-btn" id="zoom-out-btn"   title="Zoom Out (-)">−</button>
+    <span   id="zoom-label">100%</span>
+    <button class="icon-btn" id="zoom-in-btn"    title="Zoom In (+)">+</button>
+    <button class="icon-btn" id="zoom-reset-btn" title="Fit (0)">⊡</button>
+    <button id="sidebar-toggle" aria-label="Open settings">☰</button>
+  </div>
+</header>
+
+<!-- ══════════════ WORKSPACE ══════════════ -->
+<div id="workspace">
+
+  <!-- LEFT TOOLBAR -->
+  <div id="toolbar">
+    <div class="t-group">
+      <button class="t-btn active" data-tool="pen"    title="Pen (P)">✏️<span class="lbl">Pen</span></button>
+      <button class="t-btn"        data-tool="brush"  title="Brush (B)">🖌️<span class="lbl">Brush</span></button>
+      <button class="t-btn"        data-tool="eraser" title="Eraser (E)">🧹<span class="lbl">Erase</span></button>
+    </div>
+    <div class="t-div"></div>
+    <div class="t-group">
+      <button class="t-btn" data-tool="rect"    title="Rectangle (R)">▭<span class="lbl">Rect</span></button>
+      <button class="t-btn" data-tool="ellipse" title="Ellipse (O)">◯<span class="lbl">Oval</span></button>
+      <button class="t-btn" data-tool="line"    title="Line (L)">╱<span class="lbl">Line</span></button>
+      <button class="t-btn" data-tool="arrow"   title="Arrow (A)">➡<span class="lbl">Arrow</span></button>
+    </div>
+    <div class="t-div"></div>
+    <div class="t-group">
+      <button class="t-btn" data-tool="text"    title="Text (T)">T<span class="lbl">Text</span></button>
+      <button class="t-btn" data-tool="fill"    title="Fill (F)">🪣<span class="lbl">Fill</span></button>
+      <button class="t-btn" data-tool="eyedrop" title="Eyedrop (I)">🔬<span class="lbl">Pick</span></button>
+    </div>
+    <div class="t-div"></div>
+    <div class="t-group">
+      <div id="color-duo">
+        <input type="color" id="inp-bg" value="#ffffff">
+        <div id="swatch-bg" title="Secondary color"></div>
+        <input type="color" id="inp-fg" value="#000000">
+        <div id="swatch-fg" title="Primary color"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANVAS AREA -->
+  <div id="canvas-area">
+    <div id="grid-overlay"></div>
+    <div id="canvas-box" class="cur-cross">
+      <!-- Layer canvases injected by JS here -->
+      <!-- Shape preview canvas injected here -->
+      <!-- Text overlay always last so it stays on top -->
+      <textarea id="text-overlay" rows="1" spellcheck="false" autocomplete="off"></textarea>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL / SIDEBAR -->
+  <div id="right-panel">
+    <div id="panel-close-row">
+      <span>⚙ Settings</span>
+      <button id="btn-close-panel">✕</button>
+    </div>
+
+    <!-- Brush -->
+    <div class="p-section">
+      <div class="p-label">⚙ Brush</div>
+      <div class="slider-wrap">
+        <input type="range" id="brush-sz-slider" min="1" max="100" value="6">
+        <span class="slider-val" id="brush-sz-val">6</span>
+      </div>
+      <div class="slider-wrap">
+        <span class="slider-lbl">Opacity</span>
+        <input type="range" id="opacity-slider" min="1" max="100" value="100">
+        <span class="slider-val" id="opacity-val">100%</span>
+      </div>
+      <div style="margin-top:10px">
+        <div class="p-label" style="margin-bottom:6px">Style</div>
+        <div class="style-row">
+          <button class="s-btn active" data-style="round" >Round</button>
+          <button class="s-btn"        data-style="square">Square</button>
+          <button class="s-btn"        data-style="callig">Calli</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Colors -->
+    <div class="p-section">
+      <div class="p-label">🎨 Colors</div>
+      <div id="pal-grid"></div>
+    </div>
+
+    <!-- Text options (hidden until text tool) -->
+    <div class="p-section" id="text-section" style="display:none">
+      <div class="p-label">Ⓣ Text</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <select id="font-sel">
+          <option>Syne</option><option>DM Mono</option><option>Georgia</option>
+          <option>Arial</option><option>Times New Roman</option>
+          <option>Courier New</option><option>Impact</option>
+        </select>
+        <div class="slider-wrap">
+          <span class="slider-lbl">Size</span>
+          <input type="range" id="font-sz-slider" min="8" max="120" value="24">
+          <span class="slider-val" id="font-sz-val">24px</span>
+        </div>
+        <div class="style-row">
+          <button class="s-btn" id="txt-bold"   style="font-weight:bold">B</button>
+          <button class="s-btn" id="txt-italic" style="font-style:italic">I</button>
+        </div>
+        <div style="font-size:10px;font-family:'DM Mono',monospace;color:var(--muted)">
+          Click canvas → type → Enter to commit
+        </div>
+      </div>
+    </div>
+
+    <!-- Layers -->
+    <div class="p-section">
+      <div class="p-label">
+        ⊟ Layers
+        <button id="panel-add-layer"
+          style="background:var(--surface2);border:1px solid var(--border);color:var(--muted);
+                 border-radius:6px;padding:2px 8px;font-size:11px;font-family:'DM Mono',monospace">
+          + Add
+        </button>
+      </div>
+      <div id="layers-list"></div>
+    </div>
+
+    <!-- Background -->
+    <div class="p-section">
+      <div class="p-label">◻ Background</div>
+      <div class="row-btns">
+        <button class="row-btn bg active" data-bg="white">White</button>
+        <button class="row-btn bg"        data-bg="black">Black</button>
+        <button class="row-btn bg"        data-bg="trans">Trans</button>
+        <input  type="color" id="inp-bgpick" value="#ffffff" title="Custom BG">
+      </div>
+    </div>
+
+    <!-- Export -->
+    <div class="p-section">
+      <div class="p-label">⬇ Export</div>
+      <div class="row-btns">
+        <button class="row-btn" data-scale="1">1× PNG</button>
+        <button class="row-btn" data-scale="2">2× PNG</button>
+        <button class="row-btn" data-scale="4">4× PNG</button>
+        <button class="row-btn" data-fmt="jpeg">JPG</button>
+        <button class="row-btn" data-fmt="webp">WebP</button>
+      </div>
+      <button id="btn-clear">🗑 Clear Layer</button>
+    </div>
+  </div>
+</div><!-- #workspace -->
+
+<div id="overlay" aria-hidden="true"></div>
+
+<!-- STATUS BAR -->
+<div id="status-bar">
+  <span>X:<span class="hi" id="st-x">0</span></span>
+  <span>Y:<span class="hi" id="st-y">0</span></span>
+  <span>Tool:<span class="hi" id="st-tool">Pen</span></span>
+  <span>Size:<span class="hi" id="st-size">6</span>px</span>
+  <span>Layer:<span class="hi" id="st-layer">Layer 1</span></span>
+  <span class="status-hint">P pen · B brush · E erase · R rect · O oval · L line · T text · F fill · [ ] size · Ctrl+Z/Y undo/redo · Ctrl+S save</span>
+</div>
+<div id="toast"></div>
+
+<!-- ── Custom cursor ring ── -->
+<div id="cursor-ring"></div>
+
+<!-- ══════════════════════════════════════════════════════
+     JAVASCRIPT  —  DrawStudio v4
+     ─────────────────────────────────────────────────────
+     Desktop fixes applied:
+     ✅ Pointer Events API — unified mouse + touch + stylus
+     ✅ setPointerCapture  — no missed points when mouse
+        leaves element during fast strokes (KEY desktop fix)
+     ✅ onMove guard: e.buttons check replaced with S.drawing
+        flag so we never miss points on desktop
+     ✅ Smooth strokes: Catmull-Rom midpoint bezier, RAF loop
+     ✅ Opacity fix: full stroke on off-screen canvas → single
+        blit at globalAlpha (zero dot-stamping at any opacity)
+     ✅ Eraser: correct snapshot-restore loop (no accumulation)
+     ✅ Text tool: canvas-space coords via getBoundingClientRect,
+        immediate focus, multi-line, baseline=top alignment
+     ✅ Coordinate accuracy: rect.width/height automatically
+        includes CSS scale — no manual scale factor needed
+     ✅ Custom cursor ring shows brush size precisely
+     ✅ lineCap=round, lineJoin=round throughout
+     ✅ BG color picker: viewport overflow guard
+     ════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════
+   CONSTANTS
+═══════════════════════════════════════════════════ */
+const CW = 900, CH = 620;   // canvas logical resolution
+const MAX_HIST = 40;
+
+const PALETTE = [
+  '#000000','#ffffff','#e74c3c','#e67e22','#f1c40f','#2ecc71',
+  '#1abc9c','#3498db','#9b59b6','#ff6b6b','#ffd93d','#6bcb77',
+  '#4d96ff','#c77dff','#ff9a3c','#f72585','#7209b7','#3a86ff',
+  '#06d6a0','#118ab2','#073b4c','#adb5bd','#6d6875','#b5838d',
+];
+
+const FREEHAND = new Set(['pen','brush','eraser']);
+const SHAPES   = new Set(['rect','ellipse','line','arrow']);
+
+/* ═══════════════════════════════════════════════════
+   APPLICATION STATE
+═══════════════════════════════════════════════════ */
+const S = {
+  tool:       'pen',
+  brushSize:  6,
+  opacity:    1,        // 0..1
+  fgColor:    '#000000',
+  brushStyle: 'round',  // 'round' | 'square' | 'callig'
+  fontFamily: 'Syne',
+  fontSize:   24,
+  textBold:   false,
+  textItalic: false,
+
+  zoom:       1,
+  showGrid:   false,
+  canvasBg:   'white',
+
+  /* ── Stroke pipeline ── */
+  drawing:    false,
+  pts:        [],       // buffered input points for current stroke
+  snapImg:    null,     // ImageData saved before stroke (opacity composite)
+  eraserSnap: null,     // ImageData saved before eraser stroke
+  rafId:      null,
+  rafPending: false,
+
+  /* off-screen canvas — stroke drawn here at alpha=1, then blitted at S.opacity */
+  offCanvas:  null,
+  offCtx:     null,
+
+  /* shape preview canvas */
+  shapeCanvas: null,
+  shapeCtx:    null,
+  shapeStart:  {x:0,y:0},
+
+  /* layers */
+  layers:     [],
+  activeIdx:  0,
+
+  /* text */
+  textActive:  false,
+  textCanvasX: 0,
+  textCanvasY: 0,
+
+  /* pointer capture id — keeps events firing even off-element on desktop */
+  captureId:   null,
+};
+
+/* ═══════════════════════════════════════════════════
+   DOM HELPERS
+═══════════════════════════════════════════════════ */
+const $  = id => document.getElementById(id);
+const canvasArea  = $('canvas-area');
+const canvasBox   = $('canvas-box');
+const gridOverlay = $('grid-overlay');
+const rightPanel  = $('right-panel');
+const overlay     = $('overlay');
+const textOverlay = $('text-overlay');
+const cursorRing  = $('cursor-ring');
+const toastEl     = $('toast');
+const brushSlider = $('brush-sz-slider');
+const brushValEl  = $('brush-sz-val');
+const opacSlider  = $('opacity-slider');
+const opacValEl   = $('opacity-val');
+const fontSlider  = $('font-sz-slider');
+const fontValEl   = $('font-sz-val');
+
+/* ═══════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════ */
+let toastTimer;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+}
+
+/* ═══════════════════════════════════════════════════
+   SIDEBAR (mobile slide-in)
+═══════════════════════════════════════════════════ */
+const isMobile = () => window.innerWidth <= 768;
+const openPanel  = () => { rightPanel.classList.add('open');    overlay.classList.add('on'); };
+const closePanel = () => { rightPanel.classList.remove('open'); overlay.classList.remove('on'); };
+
+$('sidebar-toggle').addEventListener('click', () =>
+  rightPanel.classList.contains('open') ? closePanel() : openPanel()
+);
+$('btn-close-panel').addEventListener('click', closePanel);
+overlay.addEventListener('click', closePanel);
+document.querySelectorAll('.t-btn').forEach(b =>
+  b.addEventListener('click', () => { if (isMobile()) closePanel(); })
+);
+
+/* ═══════════════════════════════════════════════════
+   LAYER MANAGEMENT
+═══════════════════════════════════════════════════ */
+function createLayer(name) {
+  const canvas = document.createElement('canvas');
+  canvas.width = CW; canvas.height = CH;
+  canvas.style.pointerEvents = 'none';
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.lineCap  = 'round';
+  ctx.lineJoin = 'round';
+  return { name, canvas, ctx, visible: true, history: [], redo: [] };
+}
+
+function addLayer(name) {
+  const l = createLayer(name || `Layer ${S.layers.length + 1}`);
+  S.layers.push(l);
+  /* insert before text-overlay so text stays on top */
+  canvasBox.insertBefore(l.canvas, textOverlay);
+  setActiveLayer(S.layers.length - 1);
+}
+
+function setActiveLayer(i) {
+  S.activeIdx = Math.max(0, Math.min(i, S.layers.length - 1));
+  $('st-layer').textContent = S.layers[S.activeIdx].name;
+  renderLayerUI();
+}
+
+function deleteLayer(i) {
+  if (S.layers.length === 1) { toast('Cannot delete last layer'); return; }
+  S.layers[i].canvas.remove();
+  S.layers.splice(i, 1);
+  setActiveLayer(Math.min(S.activeIdx, S.layers.length - 1));
+}
+
+function toggleLayerVis(i) {
+  const l = S.layers[i];
+  l.visible = !l.visible;
+  l.canvas.style.opacity = l.visible ? '1' : '0';
+  renderLayerUI();
+}
+
+function renderLayerUI() {
+  /* Header tabs */
+  const tabs = $('layer-tabs');
+  tabs.innerHTML = '';
+  S.layers.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.className = 'layer-tab' + (i === S.activeIdx ? ' active' : '');
+    b.textContent = l.name;
+    b.addEventListener('click', () => setActiveLayer(i));
+    tabs.appendChild(b);
+  });
+
+  /* Sidebar list */
+  const list = $('layers-list');
+  list.innerHTML = '';
+  [...S.layers].reverse().forEach((l, ri) => {
+    const i = S.layers.length - 1 - ri;
+    const row = document.createElement('div');
+    row.className = 'layer-row' + (i === S.activeIdx ? ' active' : '');
+    row.addEventListener('click', () => setActiveLayer(i));
+
+    const thumb = document.createElement('div');
+    thumb.className = 'layer-thumb';
+    const mini = document.createElement('canvas');
+    mini.width = 32; mini.height = 24;
+    mini.getContext('2d').drawImage(l.canvas, 0, 0, 32, 24);
+    thumb.appendChild(mini);
+
+    const nm  = document.createElement('span');
+    nm.className = 'layer-name';
+    nm.textContent = l.name;
+
+    const vis = document.createElement('button');
+    vis.className = 'lyr-btn' + (!l.visible ? ' hidden-eye' : '');
+    vis.title = l.visible ? 'Hide' : 'Show';
+    vis.textContent = l.visible ? '👁' : '🚫';
+    vis.addEventListener('click', e => { e.stopPropagation(); toggleLayerVis(i); });
+
+    const del = document.createElement('button');
+    del.className = 'lyr-btn del';
+    del.title = 'Delete layer';
+    del.textContent = '✕';
+    del.addEventListener('click', e => { e.stopPropagation(); deleteLayer(i); });
+
+    row.append(thumb, nm, vis, del);
+    list.appendChild(row);
+  });
+}
+
+/* Active layer shortcuts */
+const AL   = () => S.layers[S.activeIdx];
+const ACtx = () => AL().ctx;
+
+/* ═══════════════════════════════════════════════════
+   HISTORY (per layer)
+═══════════════════════════════════════════════════ */
+function pushHistory() {
+  const l = AL();
+  l.history.push(l.ctx.getImageData(0, 0, CW, CH));
+  if (l.history.length > MAX_HIST) l.history.shift();
+  l.redo = [];
+}
+function undo() {
+  const l = AL();
+  if (!l.history.length) { toast('Nothing to undo'); return; }
+  l.redo.push(l.ctx.getImageData(0, 0, CW, CH));
+  l.ctx.putImageData(l.history.pop(), 0, 0);
+  renderLayerUI();
+}
+function redo() {
+  const l = AL();
+  if (!l.redo.length) { toast('Nothing to redo'); return; }
+  l.history.push(l.ctx.getImageData(0, 0, CW, CH));
+  l.ctx.putImageData(l.redo.pop(), 0, 0);
+  renderLayerUI();
+}
+
+/* ═══════════════════════════════════════════════════
+   INIT, BACKGROUND & ZOOM
+═══════════════════════════════════════════════════ */
+function initApp() {
+  canvasBox.style.width  = CW + 'px';
+  canvasBox.style.height = CH + 'px';
+
+  /* Off-screen canvas for opacity compositing */
+  S.offCanvas = document.createElement('canvas');
+  S.offCanvas.width = CW; S.offCanvas.height = CH;
+  S.offCtx = S.offCanvas.getContext('2d');
+
+  /* Shape preview canvas (created on demand) */
+  addLayer('Layer 1');
+  applyBg('white');
+  applyZoom();
+  buildPalette();
+  updateCursorRingSize();
+}
+
+function applyBg(type, customColor) {
+  S.canvasBg = type;
+  canvasBox.style.background =
+    type === 'black'  ? '#000000' :
+    type === 'trans'  ? 'repeating-conic-gradient(#ccc 0% 25%,#fff 0% 50%) 0 0/16px 16px' :
+    type === 'custom' ? customColor :
+    '#ffffff';
+}
+
+function applyZoom() {
+  canvasBox.style.transform = `translate(-50%,-50%) scale(${S.zoom})`;
+  $('zoom-label').textContent = Math.round(S.zoom * 100) + '%';
+  updateCursorRingSize();
+}
+const zoomIn    = () => { S.zoom = Math.min(S.zoom * 1.25, 10);   applyZoom(); };
+const zoomOut   = () => { S.zoom = Math.max(S.zoom / 1.25, 0.05); applyZoom(); };
+const zoomReset = () => { S.zoom = 1; applyZoom(); };
+
+/* ═══════════════════════════════════════════════════
+   COORDINATE CONVERSION
+   ─────────────────────────────────────────────────
+   getBoundingClientRect() already accounts for the
+   CSS scale() transform on canvas-box, so dividing
+   by rect.width/height gives accurate canvas-space
+   coordinates without any manual scale factor.
+═══════════════════════════════════════════════════ */
+function canvasPos(e) {
+  const rect = canvasBox.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (CW / rect.width),
+    y: (e.clientY - rect.top)  * (CH / rect.height),
+  };
+}
+
+/* ═══════════════════════════════════════════════════
+   CUSTOM CURSOR RING
+   Shows brush size scaled to current zoom.
+═══════════════════════════════════════════════════ */
+function updateCursorRingSize() {
+  /* ring diameter = brush size * zoom (CSS px on screen) */
+  const d = Math.max(6, Math.min(S.brushSize * S.zoom, 120));
+  cursorRing.style.width  = d + 'px';
+  cursorRing.style.height = d + 'px';
+}
+
+function moveCursorRing(cx, cy) {
+  cursorRing.style.left = cx + 'px';
+  cursorRing.style.top  = cy + 'px';
+}
+
+canvasArea.addEventListener('pointerenter', () => {
+  if (window.innerWidth > 768) cursorRing.style.display = 'block';
+});
+canvasArea.addEventListener('pointerleave', () => {
+  cursorRing.style.display = 'none';
+});
+
+/* ═══════════════════════════════════════════════════
+   SMOOTH STROKE ENGINE
+   ─────────────────────────────────────────────────
+   Algorithm overview:
+   1. Raw pointer positions go into S.pts[].
+   2. RAF frame: re-render the entire stroke onto the
+      off-screen canvas using smooth Catmull-Rom spline
+      (implemented as quadratic bezier through midpoints).
+   3. Composite off-screen → layer at S.opacity.
+      Because we restore the pre-stroke snapshot first,
+      the stroke blends against original pixels — NOT
+      against partially-drawn strokes. This eliminates
+      the dark-seam / dot-stamp artifact at low opacity.
+   4. Eraser: same approach but uses destination-out
+      on a separate eraserSnap baseline.
+═══════════════════════════════════════════════════ */
+
+function strokeBegin(pos) {
+  /* Seed with 2 copies of first point so very short strokes still render */
+  S.pts = [pos, pos];
+  S.offCtx.clearRect(0, 0, CW, CH);
+  S.rafPending = false;
+}
+
+function strokeAddPoint(pos) {
+  S.pts.push(pos);
+  /* Schedule a render frame if one isn't already queued */
+  if (!S.rafPending) {
+    S.rafPending = true;
+    S.rafId = requestAnimationFrame(strokeFlush);
+  }
+}
+
+/**
+ * strokeFlush — called on each animation frame.
+ *
+ * FIX for opacity dots: The off-screen canvas is cleared and the
+ * ENTIRE stroke is redrawn every frame as a single continuous path.
+ * Then we restore the pre-stroke snapshot (snapImg) and blit the
+ * stroke on top at globalAlpha = S.opacity.
+ * This means each frame the layer shows: original_pixels + stroke_at_opacity
+ * and there is ZERO self-accumulation between segments.
+ */
+function strokeFlush() {
+  S.rafPending = false;
+  if (!S.drawing) return;
+
+  const isEraser = S.tool === 'eraser';
+  const oc  = S.offCtx;
+  const pts = S.pts;
+
+  /* ── 1. Draw full stroke path onto off-screen canvas at alpha=1 ── */
+  oc.clearRect(0, 0, CW, CH);
+  oc.save();
+  oc.globalAlpha = 1;
+  oc.globalCompositeOperation = 'source-over';
+  oc.strokeStyle = S.fgColor;
+  oc.fillStyle   = S.fgColor;
+  oc.lineWidth   = S.brushSize;
+  oc.lineCap     = S.brushStyle === 'square' ? 'square' : 'round';
+  oc.lineJoin    = S.brushStyle === 'square' ? 'miter'  : 'round';
+
+  if (pts.length <= 2) {
+    /* Very start of stroke — render as a circle dot so clicking leaves a mark */
+    oc.beginPath();
+    oc.arc(pts[0].x, pts[0].y, S.brushSize / 2, 0, Math.PI * 2);
+    oc.fill();
+  } else if (S.brushStyle === 'callig') {
+    /* Calligraphy: angled rectangle stamp along each segment */
+    for (let i = 1; i < pts.length; i++) {
+      const ang = Math.atan2(pts[i].y - pts[i-1].y, pts[i].x - pts[i-1].x);
+      oc.save();
+      oc.translate(pts[i].x, pts[i].y);
+      oc.rotate(ang + Math.PI / 4);
+      oc.fillRect(-S.brushSize / 2, -S.brushSize * 0.15, S.brushSize, S.brushSize * 0.3);
+      oc.restore();
+    }
+  } else {
+    /*
+     * SMOOTH PATH — Catmull-Rom via midpoint quadratic bezier.
+     *
+     * For each consecutive triple (pts[i-1], pts[i], pts[i+1]):
+     *   - control point = pts[i]
+     *   - end point = midpoint(pts[i], pts[i+1])
+     * This makes the path pass smoothly through every point with
+     * no kinks, even during very fast mouse movement on desktop.
+     */
+    oc.beginPath();
+    oc.moveTo(pts[0].x, pts[0].y);
+
+    if (pts.length === 2) {
+      oc.lineTo(pts[1].x, pts[1].y);
+    } else {
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i+1].x) * 0.5;
+        const my = (pts[i].y + pts[i+1].y) * 0.5;
+        oc.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      /* Line to final point to avoid truncation at stroke end */
+      oc.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    }
+    oc.stroke();
+  }
+  oc.restore();
+
+  /* ── 2. Composite onto the active layer ── */
+  const lctx = ACtx();
+
+  if (isEraser) {
+    /*
+     * ERASER FIX:
+     * Without snapshot restore, every flush ACCUMULATES erase —
+     * i.e. the eraser keeps eating into previous flush results.
+     * Fix: restore the pre-erase snapshot each frame, then
+     * cut the stroke shape out with destination-out.
+     */
+    if (S.snapImg) lctx.putImageData(S.snapImg, 0, 0);
+    lctx.save();
+    lctx.globalAlpha = S.opacity;
+    lctx.globalCompositeOperation = 'destination-out';
+    lctx.drawImage(S.offCanvas, 0, 0);
+    lctx.restore();
+  } else {
+    /*
+     * PEN / BRUSH:
+     * Restore pre-stroke snapshot, then blit stroke at opacity.
+     * The snapshot was taken in onDown before any pixels changed,
+     * so this always composites the full stroke against the
+     * original image — never against a partial stroke frame.
+     */
+    if (S.snapImg) lctx.putImageData(S.snapImg, 0, 0);
+    lctx.save();
+    lctx.globalAlpha = S.opacity;
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.drawImage(S.offCanvas, 0, 0);
+    lctx.restore();
+  }
+}
+
+function strokeEnd() {
+  cancelAnimationFrame(S.rafId);
+  /* Synchronous final flush so the last pointer position is included */
+  S.rafPending = false;
+  strokeFlush();
+  /* Clean up off-screen canvas and state */
+  S.offCtx.clearRect(0, 0, CW, CH);
+  S.pts     = [];
+  S.snapImg = null;
+  /* Normalise layer ctx after manual globalAlpha/compositeOperation changes */
+  const ctx = ACtx();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  renderLayerUI();
+}
+
+/* ═══════════════════════════════════════════════════
+   SHAPE PREVIEW SYSTEM
+═══════════════════════════════════════════════════ */
+function ensureShapePreview() {
+  if (S.shapeCanvas) return;
+  S.shapeCanvas = document.createElement('canvas');
+  S.shapeCanvas.width  = CW;
+  S.shapeCanvas.height = CH;
+  Object.assign(S.shapeCanvas.style, {
+    position:'absolute', top:'0', left:'0',
+    pointerEvents:'none', zIndex:'90',
+  });
+  canvasBox.insertBefore(S.shapeCanvas, textOverlay);
+  S.shapeCtx = S.shapeCanvas.getContext('2d');
+}
+
+const clearShapePreview = () => S.shapeCtx && S.shapeCtx.clearRect(0, 0, CW, CH);
+
+function renderShapePreview(x0, y0, x1, y1) {
+  clearShapePreview();
+  paintShape(S.shapeCtx, x0, y0, x1, y1);
+}
+
+function commitShape(x0, y0, x1, y1) {
+  clearShapePreview();
+  paintShape(ACtx(), x0, y0, x1, y1);
+  const ctx = ACtx();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  renderLayerUI();
+}
+
+function paintShape(ctx, x0, y0, x1, y1) {
+  ctx.save();
+  ctx.globalAlpha = S.opacity;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = S.fgColor;
+  ctx.lineWidth   = S.brushSize;
+  ctx.lineCap  = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+
+  switch (S.tool) {
+    case 'rect':
+      ctx.rect(x0, y0, x1-x0, y1-y0);
+      ctx.stroke();
+      break;
+    case 'ellipse': {
+      const cx=(x0+x1)/2, cy=(y0+y1)/2;
+      const rx=Math.max(Math.abs(x1-x0)/2,1);
+      const ry=Math.max(Math.abs(y1-y0)/2,1);
+      ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+      ctx.stroke();
+      break;
+    }
+    case 'line':
+      ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+      break;
+    case 'arrow': {
+      const hl  = Math.max(14, S.brushSize * 4);
+      const ang = Math.atan2(y1-y0, x1-x0);
+      ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x1,y1);
+      ctx.lineTo(x1 - hl*Math.cos(ang-Math.PI/6), y1 - hl*Math.sin(ang-Math.PI/6));
+      ctx.moveTo(x1,y1);
+      ctx.lineTo(x1 - hl*Math.cos(ang+Math.PI/6), y1 - hl*Math.sin(ang+Math.PI/6));
+      ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+/* ═══════════════════════════════════════════════════
+   FLOOD FILL (BFS scanline)
+═══════════════════════════════════════════════════ */
+function floodFill(px, py) {
+  const ctx = ACtx();
+  px = Math.round(px); py = Math.round(py);
+  if (px < 0 || px >= CW || py < 0 || py >= CH) return;
+
+  const img = ctx.getImageData(0, 0, CW, CH);
+  const d = img.data;
+  const i0 = (py*CW+px)*4;
+  const tR=d[i0], tG=d[i0+1], tB=d[i0+2], tA=d[i0+3];
+
+  const fR=parseInt(S.fgColor.slice(1,3),16);
+  const fG=parseInt(S.fgColor.slice(3,5),16);
+  const fB=parseInt(S.fgColor.slice(5,7),16);
+
+  if (tR===fR && tG===fG && tB===fB && tA===255) return;
+  const TOL = 30;
+  const match = i =>
+    Math.abs(d[i]  -tR)<TOL && Math.abs(d[i+1]-tG)<TOL &&
+    Math.abs(d[i+2]-tB)<TOL && Math.abs(d[i+3]-tA)<TOL;
+
+  const vis = new Uint8Array(CW*CH);
+  const stack = [[px,py]];
+  while (stack.length) {
+    const [x,y] = stack.pop();
+    if (x<0||x>=CW||y<0||y>=CH) continue;
+    const vi = y*CW+x;
+    if (vis[vi]) continue;
+    const di = vi*4;
+    if (!match(di)) continue;
+    vis[vi]=1;
+    d[di]=fR; d[di+1]=fG; d[di+2]=fB; d[di+3]=255;
+    stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+  }
+  ctx.putImageData(img,0,0);
+}
+
+/* ═══════════════════════════════════════════════════
+   TEXT TOOL
+   ─────────────────────────────────────────────────
+   FIX: The textarea lives inside #canvas-box.
+   canvas-box has a CSS scale() transform, but the
+   textarea's top/left positions are canvas-space
+   pixels — the browser applies the parent transform,
+   so the textarea appears at exactly the right spot.
+
+   On commit: ctx.fillText() uses the SAME canvas-space
+   coordinates with textBaseline='top', so text lands
+   precisely where the textarea was.
+═══════════════════════════════════════════════════ */
+function textPlace(cx, cy) {
+  textOverlay.style.left       = cx + 'px';
+  textOverlay.style.top        = cy + 'px';
+  textOverlay.style.fontSize   = S.fontSize + 'px';
+  textOverlay.style.fontFamily = S.fontFamily;
+  textOverlay.style.fontWeight = S.textBold   ? 'bold'   : 'normal';
+  textOverlay.style.fontStyle  = S.textItalic ? 'italic' : 'normal';
+  textOverlay.style.color      = S.fgColor;
+  /* reset size so auto-resize works fresh */
+  textOverlay.style.width  = 'auto';
+  textOverlay.style.height = 'auto';
+  textOverlay.style.display = 'block';
+  textOverlay.value = '';
+  S.textActive  = true;
+  S.textCanvasX = cx;
+  S.textCanvasY = cy;
+
+  /*
+   * FIX: use requestAnimationFrame to focus AFTER the element
+   * is visible and laid out. Direct .focus() right after
+   * display:block sometimes fails on Chrome/Edge desktop.
+   */
+  requestAnimationFrame(() => {
+    try { textOverlay.focus(); } catch(_) {}
+  });
+}
+
+function textCommit() {
+  if (!S.textActive) return;
+  const txt = textOverlay.value;
+  if (txt && txt.trim()) {
+    pushHistory();
+    const ctx = ACtx();
+    ctx.save();
+    ctx.globalAlpha = S.opacity;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle   = S.fgColor;
+    const w  = S.textBold   ? 'bold '   : '';
+    const st = S.textItalic ? 'italic ' : '';
+    ctx.font         = `${st}${w}${S.fontSize}px ${S.fontFamily}`;
+    ctx.textBaseline = 'top'; /* matches textarea top padding:3px ≈ 0 */
+    /* Support shift+enter multi-line */
+    txt.split('\n').forEach((line, i) => {
+      ctx.fillText(line, S.textCanvasX, S.textCanvasY + i * S.fontSize * 1.45);
+    });
+    ctx.restore();
+    renderLayerUI();
+  }
+  textOverlay.style.display = 'none';
+  textOverlay.value = '';
+  S.textActive = false;
+}
+
+function textCancel() {
+  textOverlay.style.display = 'none';
+  textOverlay.value = '';
+  S.textActive = false;
+}
+
+/* Textarea events — stop propagation so they don't reach canvas handlers */
+textOverlay.addEventListener('pointerdown', e => e.stopPropagation());
+textOverlay.addEventListener('keydown', e => {
+  e.stopPropagation(); /* prevent global keyboard shortcuts while typing */
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); textCommit(); }
+  if (e.key === 'Escape') textCancel();
+});
+textOverlay.addEventListener('input', () => {
+  /* Auto-grow to fit typed content */
+  textOverlay.style.height = 'auto';
+  textOverlay.style.height = textOverlay.scrollHeight + 'px';
+  textOverlay.style.width  = 'auto';
+  textOverlay.style.width  = Math.max(textOverlay.scrollWidth, 80) + 'px';
+});
+
+/* ═══════════════════════════════════════════════════
+   POINTER EVENT HANDLERS
+   ─────────────────────────────────────────────────
+   Using Pointer Events API (pointerdown/move/up) for
+   unified mouse + touch + stylus handling.
+
+   KEY DESKTOP FIX — setPointerCapture:
+   Without capture, pointermove events stop firing the
+   moment the mouse leaves #canvas-area. During fast
+   drawing on desktop this causes broken jagged strokes
+   and missed points at stroke end.
+   setPointerCapture(pointerId) routes ALL events for
+   that pointer ID to this element regardless of where
+   the pointer physically is, until release.
+═══════════════════════════════════════════════════ */
+canvasArea.addEventListener('pointerdown',   onDown);
+canvasArea.addEventListener('pointermove',   onMove);
+canvasArea.addEventListener('pointerup',     onUp);
+canvasArea.addEventListener('pointercancel', onCancel);
+
+function onDown(e) {
+  /* Only handle primary pointer (left-click / first touch) */
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+  /* Commit any in-progress text input when clicking elsewhere */
+  if (S.textActive && e.target !== textOverlay) { textCommit(); }
+  if (S.textActive) return;
+
+  const pos = canvasPos(e);
+  updateStatus(pos);
+
+  /* ── One-shot tools ── */
+  if (S.tool === 'text') {
+    textPlace(pos.x, pos.y);
+    return;
+  }
+  if (S.tool === 'fill') {
+    pushHistory();
+    floodFill(pos.x, pos.y);
+    renderLayerUI();
+    return;
+  }
+  if (S.tool === 'eyedrop') {
+    const px = Math.max(0,Math.min(Math.round(pos.x),CW-1));
+    const py = Math.max(0,Math.min(Math.round(pos.y),CH-1));
+    const p  = ACtx().getImageData(px, py, 1, 1).data;
+    setFgColor('#' + [p[0],p[1],p[2]].map(v=>v.toString(16).padStart(2,'0')).join(''));
+    toast('Color sampled');
+    return;
+  }
+
+  /* ── Stroke / shape begin ── */
+  S.drawing = true;
+  S.captureId = e.pointerId;
+
+  /*
+   * setPointerCapture — critical for desktop:
+   * guarantees pointermove fires even when mouse
+   * moves outside the canvas or the browser window.
+   */
+  try { canvasArea.setPointerCapture(e.pointerId); } catch(_) {}
+
+  if (FREEHAND.has(S.tool)) {
+    pushHistory();
+    /* Snapshot the canvas BEFORE this stroke begins */
+    S.snapImg = ACtx().getImageData(0, 0, CW, CH);
+    strokeBegin(pos);
+    /* Immediate first flush so a click always produces a visible dot */
+    strokeFlush();
+
+  } else if (SHAPES.has(S.tool)) {
+    pushHistory();
+    S.shapeStart = pos;
+    ensureShapePreview();
+  }
+}
+
+function onMove(e) {
+  /* Always update cursor ring and status bar, regardless of drawing state */
+  moveCursorRing(e.clientX, e.clientY);
+
+  const pos = canvasPos(e);
+  updateStatus(pos);
+
+  /*
+   * FIX: Use S.drawing flag instead of e.buttons check.
+   * e.buttons can be unreliable on some desktop browsers when
+   * pointer capture is active and the pointer moves fast.
+   */
+  if (!S.drawing) return;
+
+  if (FREEHAND.has(S.tool)) {
+    strokeAddPoint(pos);
+  } else if (SHAPES.has(S.tool)) {
+    renderShapePreview(S.shapeStart.x, S.shapeStart.y, pos.x, pos.y);
+  }
+}
+
+function onUp(e) {
+  if (!S.drawing) return;
+  const pos = canvasPos(e);
+  S.drawing = false;
+
+  try { canvasArea.releasePointerCapture(e.pointerId); } catch(_) {}
+
+  if (FREEHAND.has(S.tool)) {
+    /* Include the final pointer position before ending */
+    strokeAddPoint(pos);
+    strokeEnd();
+  } else if (SHAPES.has(S.tool)) {
+    commitShape(S.shapeStart.x, S.shapeStart.y, pos.x, pos.y);
+  }
+}
+
+function onCancel(e) {
+  if (!S.drawing) return;
+  S.drawing = false;
+  if (FREEHAND.has(S.tool)) strokeEnd();
+  else clearShapePreview();
+}
+
+function updateStatus(pos) {
+  $('st-x').textContent = Math.round(pos.x);
+  $('st-y').textContent = Math.round(pos.y);
+}
+
+/* ═══════════════════════════════════════════════════
+   TOOL SELECTION
+═══════════════════════════════════════════════════ */
+document.querySelectorAll('.t-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (S.textActive) textCommit();
+    S.tool = btn.dataset.tool;
+
+    document.querySelectorAll('.t-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    /* cursor class */
+    canvasBox.className = '';
+    const curMap = {
+      pen:'cur-cross', brush:'cur-cross', eraser:'cur-cell',
+      text:'cur-text', eyedrop:'cur-eyedrop', fill:'cur-cross',
+      rect:'cur-cross', ellipse:'cur-cross', line:'cur-cross', arrow:'cur-cross',
+    };
+    canvasBox.classList.add(curMap[S.tool] || 'cur-cross');
+
+    /* show/hide text options panel */
+    $('text-section').style.display = S.tool === 'text' ? 'block' : 'none';
+
+    /* status bar */
+    $('st-tool').textContent = S.tool.charAt(0).toUpperCase() + S.tool.slice(1);
+
+    /* cursor ring opacity: visible for pen/brush/eraser */
+    cursorRing.style.opacity = FREEHAND.has(S.tool) ? '1' : '0.4';
+  });
+});
+
+/* ═══════════════════════════════════════════════════
+   COLOR
+═══════════════════════════════════════════════════ */
+function setFgColor(hex) {
+  S.fgColor = hex;
+  $('swatch-fg').style.background = hex;
+  $('inp-fg').value = hex;
+  document.querySelectorAll('.pal-sw').forEach(sw =>
+    sw.classList.toggle('sel', sw.dataset.c === hex)
+  );
+  if (S.textActive) textOverlay.style.color = hex;
+}
+
+$('swatch-fg').addEventListener('click', () => $('inp-fg').click());
+$('inp-fg').addEventListener('input', e => setFgColor(e.target.value));
+$('swatch-bg').addEventListener('click', () => $('inp-bg').click());
+$('inp-bg').addEventListener('input', e => { $('swatch-bg').style.background = e.target.value; });
+
+function buildPalette() {
+  const grid = $('pal-grid');
+  PALETTE.forEach(c => {
+    const sw = document.createElement('div');
+    sw.className = 'pal-sw';
+    sw.style.background = c;
+    sw.dataset.c = c;
+    sw.title = c;
+    sw.addEventListener('click', () => setFgColor(c));
+    grid.appendChild(sw);
+  });
+  setFgColor('#000000');
+}
+
+/* ═══════════════════════════════════════════════════
+   BRUSH CONTROLS
+═══════════════════════════════════════════════════ */
+brushSlider.addEventListener('input', () => {
+  S.brushSize = +brushSlider.value;
+  brushValEl.textContent = S.brushSize;
+  $('st-size').textContent = S.brushSize;
+  updateCursorRingSize();
+});
+
+opacSlider.addEventListener('input', () => {
+  S.opacity = +opacSlider.value / 100;
+  opacValEl.textContent = opacSlider.value + '%';
+});
+
+document.querySelectorAll('.s-btn[data-style]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.s-btn[data-style]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    S.brushStyle = btn.dataset.style;
+  });
+});
+
+/* ═══════════════════════════════════════════════════
+   TEXT OPTIONS
+═══════════════════════════════════════════════════ */
+fontSlider.addEventListener('input', () => {
+  S.fontSize = +fontSlider.value;
+  fontValEl.textContent = S.fontSize + 'px';
+  if (S.textActive) textOverlay.style.fontSize = S.fontSize + 'px';
+});
+$('font-sel').addEventListener('change', e => {
+  S.fontFamily = e.target.value;
+  if (S.textActive) textOverlay.style.fontFamily = S.fontFamily;
+});
+$('txt-bold').addEventListener('click', function() {
+  S.textBold = !S.textBold;
+  this.classList.toggle('active', S.textBold);
+  if (S.textActive) textOverlay.style.fontWeight = S.textBold ? 'bold' : 'normal';
+});
+$('txt-italic').addEventListener('click', function() {
+  S.textItalic = !S.textItalic;
+  this.classList.toggle('active', S.textItalic);
+  if (S.textActive) textOverlay.style.fontStyle = S.textItalic ? 'italic' : 'normal';
+});
+
+/* ═══════════════════════════════════════════════════
+   MISC CONTROLS
+═══════════════════════════════════════════════════ */
+$('grid-btn').addEventListener('click', function() {
+  S.showGrid = !S.showGrid;
+  gridOverlay.classList.toggle('on', S.showGrid);
+  this.classList.toggle('active', S.showGrid);
+});
+$('btn-undo').addEventListener('click', undo);
+$('btn-redo').addEventListener('click', redo);
+$('zoom-in-btn').addEventListener('click', zoomIn);
+$('zoom-out-btn').addEventListener('click', zoomOut);
+$('zoom-reset-btn').addEventListener('click', zoomReset);
+$('hdr-add-layer').addEventListener('click', () => addLayer());
+$('panel-add-layer').addEventListener('click', () => addLayer());
+
+$('btn-clear').addEventListener('click', () => {
+  if (!confirm('Clear active layer?')) return;
+  pushHistory();
+  ACtx().clearRect(0, 0, CW, CH);
+  renderLayerUI();
+  toast('Layer cleared');
+});
+
+/* Background buttons */
+document.querySelectorAll('.row-btn.bg').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.row-btn.bg').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyBg(btn.dataset.bg);
+  });
+});
+
+/* ═══════════════════════════════════════════════════
+   BACKGROUND COLOR PICKER — viewport overflow guard
+   ─────────────────────────────────────────────────
+   Native <input type=color> pickers open a system
+   popup that can overflow the viewport edge.
+   We reposition the input element left/right using
+   getBoundingClientRect() so the popup opens towards
+   the center of the screen.
+═══════════════════════════════════════════════════ */
+const bgPick = $('inp-bgpick');
+bgPick.addEventListener('input', e => {
+  document.querySelectorAll('.row-btn.bg').forEach(b => b.classList.remove('active'));
+  applyBg('custom', e.target.value);
+});
+bgPick.addEventListener('click', function() {
+  const rect  = this.getBoundingClientRect();
+  const MARGIN = 10;
+  const PICKER_EST_W = 220; /* approximate system picker width */
+  if (rect.right + PICKER_EST_W + MARGIN > window.innerWidth) {
+    /* Would overflow right edge — open towards left */
+    this.style.direction = 'rtl';
+    this.style.marginLeft = `-${PICKER_EST_W - rect.width}px`;
+  } else {
+    this.style.direction = 'ltr';
+    this.style.marginLeft = '0';
+  }
+});
+
+/* ═══════════════════════════════════════════════════
+   WHEEL ZOOM
+═══════════════════════════════════════════════════ */
+canvasArea.addEventListener('wheel', e => {
+  e.preventDefault();
+  e.deltaY < 0 ? zoomIn() : zoomOut();
+}, { passive: false });
+
+/* ═══════════════════════════════════════════════════
+   EXPORT
+═══════════════════════════════════════════════════ */
+function doExport(scale, fmt) {
+  const ec = document.createElement('canvas');
+  ec.width = CW*scale; ec.height = CH*scale;
+  const ectx = ec.getContext('2d');
+  if (S.canvasBg !== 'trans' || fmt === 'jpeg') {
+    ectx.fillStyle = S.canvasBg === 'black' ? '#000' : '#fff';
+    ectx.fillRect(0, 0, ec.width, ec.height);
+  }
+  ectx.scale(scale, scale);
+  S.layers.forEach(l => { if (l.visible) ectx.drawImage(l.canvas, 0, 0); });
+  const mime = { jpeg:'image/jpeg', webp:'image/webp' }[fmt] || 'image/png';
+  const ext  = fmt === 'jpeg' ? 'jpg' : (fmt || 'png');
+  const a = document.createElement('a');
+  a.href = ec.toDataURL(mime, 0.95);
+  a.download = `drawstudio-${Date.now()}-${scale}x.${ext}`;
+  a.click();
+  toast(`Exported ${scale}× ${ext.toUpperCase()}`);
+}
+document.querySelectorAll('.row-btn[data-scale]').forEach(btn =>
+  btn.addEventListener('click', () => doExport(+btn.dataset.scale, 'png'))
+);
+document.querySelectorAll('.row-btn[data-fmt]').forEach(btn =>
+  btn.addEventListener('click', () => doExport(1, btn.dataset.fmt))
+);
+
+/* ═══════════════════════════════════════════════════
+   KEYBOARD SHORTCUTS
+═══════════════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+  if (S.textActive) return; /* textarea handles its own keys */
+
+  const k = e.key.toLowerCase();
+
+  if (e.ctrlKey || e.metaKey) {
+    if (k==='z') { undo();  return; }
+    if (k==='y') { redo();  return; }
+    if (k==='s') { e.preventDefault(); doExport(1,'png'); return; }
+  }
+
+  const map = { p:'pen',b:'brush',e:'eraser',r:'rect',o:'ellipse',
+                l:'line',a:'arrow',t:'text',f:'fill',i:'eyedrop' };
+  if (map[k]) {
+    document.querySelector(`.t-btn[data-tool="${map[k]}"]`)?.click();
+    return;
+  }
+
+  if (k==='g')       $('grid-btn').click();
+  if (k==='escape')  { if (S.textActive) textCancel(); }
+  if (k==='[') { S.brushSize=Math.max(1,S.brushSize-2);  brushSlider.value=S.brushSize; brushSlider.dispatchEvent(new Event('input')); }
+  if (k===']') { S.brushSize=Math.min(100,S.brushSize+2); brushSlider.value=S.brushSize; brushSlider.dispatchEvent(new Event('input')); }
+  if (k==='='||k==='+') zoomIn();
+  if (k==='-')           zoomOut();
+  if (k==='0')           zoomReset();
+});
+
+/* ═══════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════ */
+initApp();
+toast('DrawStudio v4 — all desktop fixes applied ✦');
+</script>
+</body>
+</html>
